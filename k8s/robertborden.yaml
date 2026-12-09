@@ -1,0 +1,62 @@
+# Deploy to homeserver: scp to ~/k8s/ and `kubectl apply -f robertborden.yaml`.
+# Image built by .github/workflows/build.yml (Next.js standalone server on :3000).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: robertborden
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: robertborden
+  namespace: robertborden
+  labels: { app: robertborden }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: robertborden }
+  template:
+    metadata:
+      labels: { app: robertborden }
+    spec:
+      containers:
+        - name: robertborden
+          image: ghcr.io/jglong2/robert-borden-portfolio:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet: { path: /, port: 3000 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: robertborden
+  namespace: robertborden
+spec:
+  selector: { app: robertborden }
+  ports:
+    - port: 80
+      targetPort: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: robertborden
+  namespace: robertborden
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: robertborden.gnode.net
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: robertborden
+                port:
+                  number: 80
